@@ -1,0 +1,118 @@
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import { authApi, profileApi, TOKEN_STORAGE_KEY, USERNAME_STORAGE_KEY } from '../services/api';
+import type { ProfileResponse } from '../types';
+
+interface AuthContextType {
+  token: string | null;
+  username: string | null;
+  profile: ProfileResponse | null;
+  isAuthenticated: boolean;
+  isLoading: boolean;
+  login: (username: string, password: string) => Promise<void>;
+  register: (username: string, password: string) => Promise<void>;
+  logout: () => void;
+  refreshProfile: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_STORAGE_KEY));
+  const [username, setUsername] = useState<string | null>(() => localStorage.getItem(USERNAME_STORAGE_KEY));
+  const [profile, setProfile] = useState<ProfileResponse | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+
+  const fetchProfile = async () => {
+    try {
+      const data = await profileApi.getProfile();
+      setProfile(data);
+      if (data.username) {
+        setUsername(data.username);
+        localStorage.setItem(USERNAME_STORAGE_KEY, data.username);
+      }
+    } catch (err) {
+      console.error('Failed to fetch user profile:', err);
+    }
+  };
+
+  useEffect(() => {
+    const initAuth = async () => {
+      if (token) {
+        await fetchProfile();
+      }
+      setIsLoading(false);
+    };
+
+    initAuth();
+
+    const handleExpired = () => {
+      setToken(null);
+      setUsername(null);
+      setProfile(null);
+    };
+
+    window.addEventListener('caltrack-auth-expired', handleExpired);
+    return () => window.removeEventListener('caltrack-auth-expired', handleExpired);
+  }, [token]);
+
+  const login = async (user: string, pass: string) => {
+    const response = await authApi.login({ username: user, password: pass });
+    localStorage.setItem(TOKEN_STORAGE_KEY, response.jwt);
+    localStorage.setItem(USERNAME_STORAGE_KEY, user);
+    setToken(response.jwt);
+    setUsername(user);
+    // Profile will be fetched by useEffect or immediately:
+    try {
+      const p = await profileApi.getProfile();
+      setProfile(p);
+    } catch {
+      // Profile might not be complete yet
+    }
+  };
+
+  const register = async (user: string, pass: string) => {
+    await authApi.register({ username: user, password: pass });
+    // Automatically log in after registration
+    await login(user, pass);
+  };
+
+  const logout = () => {
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    localStorage.removeItem(USERNAME_STORAGE_KEY);
+    setToken(null);
+    setUsername(null);
+    setProfile(null);
+  };
+
+  const refreshProfile = async () => {
+    if (token) {
+      await fetchProfile();
+    }
+  };
+
+  return (
+    <AuthContext.Provider
+      value={{
+        token,
+        username,
+        profile,
+        isAuthenticated: !!token,
+        isLoading,
+        login,
+        register,
+        logout,
+        refreshProfile,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+};
+
+export const useAuth = () => {
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return context;
+};
