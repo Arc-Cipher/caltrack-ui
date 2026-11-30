@@ -10,7 +10,7 @@ interface AuthContextType {
   isLoading: boolean;
   login: (username: string, password: string) => Promise<void>;
   register: (username: string, password: string) => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
 
@@ -76,12 +76,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await login(user, pass);
   };
 
-  const logout = () => {
+  const logout = async () => {
+    // Always clear local state first so the UI responds instantly
+    const tokenToBlacklist = localStorage.getItem(TOKEN_STORAGE_KEY);
     localStorage.removeItem(TOKEN_STORAGE_KEY);
     localStorage.removeItem(USERNAME_STORAGE_KEY);
     setToken(null);
     setUsername(null);
     setProfile(null);
+    // Then tell backend to add JWT to Redis blacklist (best-effort — don't block on failure)
+    if (tokenToBlacklist) {
+      try {
+        await authApi.logout();
+      } catch (err) {
+        console.warn('Server-side logout failed (token may already be expired):', err);
+      }
+    }
   };
 
   const refreshProfile = async () => {

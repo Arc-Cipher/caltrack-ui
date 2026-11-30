@@ -21,8 +21,14 @@ export const CustomMealsPage: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [mealToEdit, setMealToEdit] = useState<CustomMeal | null>(null);
 
-  // Quick log modal state
+  // Quick log modal state — tracks which specific meal to pre-select
   const [isAddFoodOpen, setIsAddFoodOpen] = useState(false);
+  const [mealToLog, setMealToLog] = useState<CustomMeal | null>(null);
+
+  const openQuickLog = (meal: CustomMeal) => {
+    setMealToLog(meal);
+    setIsAddFoodOpen(true);
+  };
 
   const fetchMeals = async () => {
     try {
@@ -170,7 +176,7 @@ export const CustomMealsPage: React.FC = () => {
               {/* Quick Log button */}
               <div className="mt-5 pt-3.5 border-t border-slate-100">
                 <button
-                  onClick={() => setIsAddFoodOpen(true)}
+                  onClick={() => openQuickLog(meal)}
                   className="w-full flex items-center justify-center space-x-1.5 py-2 px-3 rounded-xl bg-slate-50 hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 border border-slate-200 hover:border-emerald-200 text-xs font-bold transition-all"
                 >
                   <PlusCircle className="w-3.5 h-3.5" />
@@ -207,11 +213,12 @@ export const CustomMealsPage: React.FC = () => {
         mealToEdit={mealToEdit}
       />
 
-      {/* Quick Add Food Modal */}
+      {/* Quick Add Food Modal — opens with the selected custom meal pre-selected */}
       <AddFoodModal
         isOpen={isAddFoodOpen}
-        onClose={() => setIsAddFoodOpen(false)}
-        onSuccess={() => setIsAddFoodOpen(false)}
+        onClose={() => { setIsAddFoodOpen(false); setMealToLog(null); }}
+        onSuccess={() => { setIsAddFoodOpen(false); setMealToLog(null); }}
+        preSelectedCustomMeal={mealToLog ?? undefined}
       />
     </div>
   );

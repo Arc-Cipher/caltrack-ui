@@ -87,7 +87,7 @@ export const ProfilePage: React.FC = () => {
     try {
       setIsDeleting(true);
       await profileApi.deleteAccount();
-      logout();
+      await logout();
       navigate('/login');
     } catch (err: any) {
       alert(err.response?.data?.message || 'Failed to delete account.');

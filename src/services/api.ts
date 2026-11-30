@@ -60,6 +60,10 @@ export const authApi = {
     const { data } = await api.post<{ username: string }>('/auth/register', credentials);
     return data;
   },
+  // Tells the backend to blacklist this JWT in Redis so it cannot be reused
+  logout: async () => {
+    await api.post('/auth/logout');
+  },
 };
 
 // Profile Endpoints

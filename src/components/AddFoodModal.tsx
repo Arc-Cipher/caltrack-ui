@@ -17,6 +17,8 @@ interface AddFoodModalProps {
   onClose: () => void;
   onSuccess: () => void;
   initialMealType?: MealType;
+  /** When set, opens the modal on the custom tab with this meal already selected */
+  preSelectedCustomMeal?: CustomMeal;
 }
 
 export const AddFoodModal: React.FC<AddFoodModalProps> = ({
@@ -24,6 +26,7 @@ export const AddFoodModal: React.FC<AddFoodModalProps> = ({
   onClose,
   onSuccess,
   initialMealType = 'BREAKFAST',
+  preSelectedCustomMeal,
 }) => {
   const [tab, setTab] = useState<'search' | 'custom'>('search');
   const [query, setQuery] = useState('');
@@ -45,6 +48,15 @@ export const AddFoodModal: React.FC<AddFoodModalProps> = ({
       setMealType(initialMealType);
     }
   }, [initialMealType]);
+
+  // If a custom meal is passed in (from CustomMealsPage quick-log), switch to that tab and pre-select it
+  useEffect(() => {
+    if (preSelectedCustomMeal && isOpen) {
+      setTab('custom');
+      setSelectedCustomMeal(preSelectedCustomMeal);
+      setSelectedCatalogItem(null);
+    }
+  }, [preSelectedCustomMeal, isOpen]);
 
   useEffect(() => {
     if (isOpen && tab === 'custom') {

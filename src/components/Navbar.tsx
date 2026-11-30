@@ -23,8 +23,8 @@ export const Navbar: React.FC<NavbarProps> = ({ onQuickLog }) => {
 
   if (!isAuthenticated) return null;
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     navigate('/login');
   };
 

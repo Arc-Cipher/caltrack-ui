@@ -49,13 +49,14 @@ export const FoodLogPage: React.FC = () => {
   }, [fetchData]);
 
   const handlePrevDay = () => {
-    const d = new Date(currentDate);
+    // Parse with local time by appending T00:00:00 — avoids UTC off-by-one on date nav
+    const d = new Date(currentDate + 'T00:00:00');
     d.setDate(d.getDate() - 1);
     setCurrentDate(d.toISOString().split('T')[0]);
   };
 
   const handleNextDay = () => {
-    const d = new Date(currentDate);
+    const d = new Date(currentDate + 'T00:00:00');
     d.setDate(d.getDate() + 1);
     setCurrentDate(d.toISOString().split('T')[0]);
   };
