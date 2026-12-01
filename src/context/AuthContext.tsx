@@ -87,7 +87,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Then tell backend to add JWT to Redis blacklist (best-effort — don't block on failure)
     if (tokenToBlacklist) {
       try {
-        await authApi.logout();
+        await authApi.logout(tokenToBlacklist);
       } catch (err) {
         console.warn('Server-side logout failed (token may already be expired):', err);
       }

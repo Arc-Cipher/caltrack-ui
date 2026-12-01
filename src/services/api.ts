@@ -61,8 +61,12 @@ export const authApi = {
     return data;
   },
   // Tells the backend to blacklist this JWT in Redis so it cannot be reused
-  logout: async () => {
-    await api.post('/auth/logout');
+  logout: async (token?: string) => {
+    await api.post(
+      '/auth/logout',
+      null,
+      token ? { headers: { Authorization: `Bearer ${token}` } } : undefined
+    );
   },
 };
 

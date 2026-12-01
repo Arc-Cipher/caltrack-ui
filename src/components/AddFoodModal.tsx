@@ -15,7 +15,7 @@ import type { MealType, FoodSearchResult, CustomMeal, CreateFoodLogPayload } fro
 interface AddFoodModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: () => void | Promise<void>;
   initialMealType?: MealType;
   /** When set, opens the modal on the custom tab with this meal already selected */
   preSelectedCustomMeal?: CustomMeal;
@@ -167,8 +167,11 @@ export const AddFoodModal: React.FC<AddFoodModalProps> = ({
       }
 
       await foodLogApi.createLog(payload);
-      onSuccess();
-      handleClose();
+      try {
+        await onSuccess();
+      } finally {
+        handleClose();
+      }
     } catch (err: any) {
       setErrorMessage(
         err.response?.data?.message || err.message || 'Failed to log food. Please try again.'

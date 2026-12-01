@@ -6,7 +6,7 @@ import type { CustomMeal, CreateCustomMealPayload } from '../types';
 interface CreateCustomMealModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: () => void | Promise<void>;
   mealToEdit?: CustomMeal | null;
 }
 
@@ -76,9 +76,12 @@ export const CreateCustomMealModal: React.FC<CreateCustomMealModalProps> = ({
         await customMealsApi.create(payload);
       }
 
-      onSuccess();
-      resetForm();
-      onClose();
+      try {
+        await onSuccess();
+      } finally {
+        resetForm();
+        onClose();
+      }
     } catch (err: any) {
       setErrorMessage(
         err.response?.data?.message || err.message || 'Failed to save custom recipe.'

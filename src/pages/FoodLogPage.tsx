@@ -15,8 +15,15 @@ import { foodLogApi } from '../services/api';
 import { AddFoodModal } from '../components/AddFoodModal';
 import type { DailySummary, FoodLogItem, MealType } from '../types';
 
+const formatLocalDate = (date: Date = new Date()) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
 export const FoodLogPage: React.FC = () => {
-  const getTodayString = () => new Date().toISOString().split('T')[0];
+  const getTodayString = () => formatLocalDate();
 
   const [currentDate, setCurrentDate] = useState<string>(getTodayString());
   const [summary, setSummary] = useState<DailySummary | null>(null);
@@ -46,19 +53,20 @@ export const FoodLogPage: React.FC = () => {
 
   useEffect(() => {
     fetchData();
+    window.addEventListener('caltrack-food-logged', fetchData);
+    return () => window.removeEventListener('caltrack-food-logged', fetchData);
   }, [fetchData]);
 
   const handlePrevDay = () => {
-    // Parse with local time by appending T00:00:00 — avoids UTC off-by-one on date nav
     const d = new Date(currentDate + 'T00:00:00');
     d.setDate(d.getDate() - 1);
-    setCurrentDate(d.toISOString().split('T')[0]);
+    setCurrentDate(formatLocalDate(d));
   };
 
   const handleNextDay = () => {
     const d = new Date(currentDate + 'T00:00:00');
     d.setDate(d.getDate() + 1);
-    setCurrentDate(d.toISOString().split('T')[0]);
+    setCurrentDate(formatLocalDate(d));
   };
 
   const handleToday = () => {

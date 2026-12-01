@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { foodLogApi } from '../services/api';
@@ -19,16 +19,23 @@ import {
 } from 'lucide-react';
 import type { DailySummary, FoodLogItem } from '../types';
 
+const getLocalDateString = (date: Date = new Date()) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
 export const DashboardPage: React.FC = () => {
   const { profile, username } = useAuth();
-  const todayStr = new Date().toISOString().split('T')[0];
 
   const [summary, setSummary] = useState<DailySummary | null>(null);
   const [todayLogs, setTodayLogs] = useState<FoodLogItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isAddFoodOpen, setIsAddFoodOpen] = useState<boolean>(false);
 
-  const fetchOverview = async () => {
+  const fetchOverview = useCallback(async () => {
+    const todayStr = getLocalDateString();
     try {
       setIsLoading(true);
       const [sumData, logsData] = await Promise.all([
@@ -42,11 +49,13 @@ export const DashboardPage: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchOverview();
-  }, []);
+    window.addEventListener('caltrack-food-logged', fetchOverview);
+    return () => window.removeEventListener('caltrack-food-logged', fetchOverview);
+  }, [fetchOverview]);
 
   const totalCalories = summary?.consumedCalories || 0;
   const targetCalories = summary?.targetCalories || 2000;
