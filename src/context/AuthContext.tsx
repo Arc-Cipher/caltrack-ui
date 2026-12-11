@@ -8,8 +8,9 @@ interface AuthContextType {
   profile: ProfileResponse | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-  login: (username: string, password: string) => Promise<void>;
-  register: (username: string, password: string) => Promise<void>;
+  login: (identifier: string, password: string) => Promise<void>;
+  requestOtp: (username: string, email: string, password: string) => Promise<string>;
+  verifyOtp: (email: string, otp: string) => Promise<{ username: string }>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -55,25 +56,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => window.removeEventListener('caltrack-auth-expired', handleExpired);
   }, [token]);
 
-  const login = async (user: string, pass: string) => {
-    const response = await authApi.login({ username: user, password: pass });
+  const login = async (identifier: string, password: string) => {
+    const response = await authApi.login({ identifier, password });
     localStorage.setItem(TOKEN_STORAGE_KEY, response.jwt);
-    localStorage.setItem(USERNAME_STORAGE_KEY, user);
     setToken(response.jwt);
-    setUsername(user);
-    // Profile will be fetched by useEffect or immediately:
     try {
       const p = await profileApi.getProfile();
       setProfile(p);
+      if (p.username) {
+        localStorage.setItem(USERNAME_STORAGE_KEY, p.username);
+        setUsername(p.username);
+      }
     } catch {
-      // Profile might not be complete yet
+      localStorage.setItem(USERNAME_STORAGE_KEY, identifier);
+      setUsername(identifier);
     }
   };
 
-  const register = async (user: string, pass: string) => {
-    await authApi.register({ username: user, password: pass });
-    // Automatically log in after registration
-    await login(user, pass);
+  const requestOtp = async (user: string, email: string, password: string) => {
+    return authApi.requestOtp({ username: user, email, password });
+  };
+
+  const verifyOtp = async (email: string, otp: string) => {
+    return authApi.verifyOtp({ email, otp });
   };
 
   const logout = async () => {
@@ -109,7 +114,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isAuthenticated: !!token,
         isLoading,
         login,
-        register,
+        requestOtp,
+        verifyOtp,
         logout,
         refreshProfile,
       }}

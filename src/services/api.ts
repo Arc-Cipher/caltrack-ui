@@ -1,4 +1,5 @@
 import axios from 'axios';
+import type { InternalAxiosRequestConfig } from 'axios';
 import type {
   AuthResponse,
   ProfileResponse,
@@ -13,30 +14,67 @@ import type {
 
 export const TOKEN_STORAGE_KEY = 'caltrack_jwt_token';
 export const USERNAME_STORAGE_KEY = 'caltrack_username';
+export const SERVER_WAKING_EVENT = 'caltrack-server-waking';
 
 const api = axios.create({
-  baseURL: '/api/v1',
+  baseURL: `${import.meta.env.VITE_API_URL ?? ''}/api/v1`,
+  timeout: 60000,
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
-// Request interceptor to attach JWT token
+// Track requests taking > 3s (e.g. cold-start server wake-up)
+const requestTimers = new WeakMap<InternalAxiosRequestConfig, ReturnType<typeof setTimeout>>();
+const slowRequests = new Set<InternalAxiosRequestConfig>();
+
+const emitSlowStatus = () => {
+  window.dispatchEvent(
+    new CustomEvent<boolean>(SERVER_WAKING_EVENT, {
+      detail: slowRequests.size > 0,
+    })
+  );
+};
+
+const clearRequestTimer = (config?: InternalAxiosRequestConfig) => {
+  if (!config) return;
+  const timer = requestTimers.get(config);
+  if (timer) {
+    clearTimeout(timer);
+    requestTimers.delete(config);
+  }
+  if (slowRequests.delete(config)) {
+    emitSlowStatus();
+  }
+};
+
+// Request interceptor to attach JWT token and start 3s slow-request timer
 api.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem(TOKEN_STORAGE_KEY);
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+
+    const timer = setTimeout(() => {
+      slowRequests.add(config);
+      emitSlowStatus();
+    }, 3000);
+    requestTimers.set(config, timer);
+
     return config;
   },
   (error) => Promise.reject(error)
 );
 
-// Response interceptor to handle unauthenticated 401s
+// Response interceptor to clear slow-request timer and handle unauthenticated 401s
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    clearRequestTimer(response.config);
+    return response;
+  },
   (error) => {
+    clearRequestTimer(error.config);
     if (error.response?.status === 401) {
       // Don't clear on login attempt failures, only on protected resource failures
       const isAuthUrl = error.config?.url?.includes('/auth/');
@@ -52,12 +90,16 @@ api.interceptors.response.use(
 
 // Auth Endpoints
 export const authApi = {
-  login: async (credentials: { username: string; password: string }) => {
+  login: async (credentials: { identifier: string; password: string }) => {
     const { data } = await api.post<AuthResponse>('/auth/login', credentials);
     return data;
   },
-  register: async (credentials: { username: string; password: string }) => {
-    const { data } = await api.post<{ username: string }>('/auth/register', credentials);
+  requestOtp: async (payload: { username: string; email: string; password: string }) => {
+    const { data } = await api.post<string>('/auth/register/request-otp', payload);
+    return data;
+  },
+  verifyOtp: async (payload: { email: string; otp: string }) => {
+    const { data } = await api.post<{ username: string }>('/auth/register/verify-otp', payload);
     return data;
   },
   // Tells the backend to blacklist this JWT in Redis so it cannot be reused
