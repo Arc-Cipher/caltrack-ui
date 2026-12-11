@@ -1,20 +1,27 @@
 import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { 
-  HeartPulse, 
-  LayoutDashboard, 
-  BookOpen, 
-  UtensilsCrossed, 
-  User as UserIcon, 
-  LogOut, 
+import {
+  Activity,
+  LayoutDashboard,
+  BookOpen,
+  UtensilsCrossed,
+  User as UserIcon,
+  LogOut,
   Target,
-  Plus
+  Plus,
 } from 'lucide-react';
 
 interface NavbarProps {
   onQuickLog?: () => void;
 }
+
+const PAGE_TITLES: Record<string, string> = {
+  '/dashboard': 'Dashboard',
+  '/food-log': 'Food log',
+  '/custom-meals': 'Custom meals',
+  '/profile': 'Profile & goals',
+};
 
 export const Navbar: React.FC<NavbarProps> = ({ onQuickLog }) => {
   const { username, profile, logout, isAuthenticated } = useAuth();
@@ -30,36 +37,46 @@ export const Navbar: React.FC<NavbarProps> = ({ onQuickLog }) => {
 
   const navLinks = [
     { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
-    { name: 'Food Log', path: '/food-log', icon: BookOpen },
-    { name: 'Custom Meals', path: '/custom-meals', icon: UtensilsCrossed },
-    { name: 'Profile & Goals', path: '/profile', icon: UserIcon },
+    { name: 'Food log', path: '/food-log', icon: BookOpen },
+    { name: 'Custom meals', path: '/custom-meals', icon: UtensilsCrossed },
+    { name: 'Profile', path: '/profile', icon: UserIcon },
   ];
 
+  const currentTitle = PAGE_TITLES[location.pathname] || 'CalTrack';
+  const hasPageLogButton =
+    location.pathname === '/dashboard' || location.pathname === '/food-log';
+  const showNavbarQuickLog = Boolean(onQuickLog && !hasPageLogButton);
+
   return (
-    <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-xs">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
-          {/* Logo & Brand */}
-          <div className="flex items-center space-x-3">
-            <Link to="/dashboard" className="flex items-center space-x-2.5 group">
-              <div className="w-9 h-9 rounded-xl bg-emerald-600 flex items-center justify-center text-white shadow-xs group-hover:bg-emerald-700 transition-colors">
-                <HeartPulse className="w-5 h-5" />
+    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-xs border-b border-slate-200">
+      <div className="ct-container">
+        <div className="flex items-center justify-between h-16 gap-3">
+          {/* Mobile Header: Logo + Current Page Title */}
+          <div className="flex items-center gap-2.5 md:hidden min-w-0">
+            <Link
+              to="/dashboard"
+              aria-label="CalTrack home"
+              className="w-9 h-9 rounded-lg bg-green-700 flex items-center justify-center text-white shrink-0"
+            >
+              <Activity className="w-5 h-5" />
+            </Link>
+            <span className="text-base font-bold text-slate-900 truncate">
+              {currentTitle}
+            </span>
+          </div>
+
+          {/* Desktop Brand + Nav */}
+          <div className="hidden md:flex items-center gap-6">
+            <Link to="/dashboard" className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-lg bg-green-700 hover:bg-green-800 flex items-center justify-center text-white transition-colors">
+                <Activity className="w-5 h-5" />
               </div>
-              <div className="flex flex-col">
-                <span className="font-bold text-lg tracking-tight text-slate-900 flex items-center gap-1">
-                  CalTrack
-                  <span className="text-[10px] uppercase tracking-wider font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-full border border-emerald-200/60 hidden sm:inline">
-                    Health
-                  </span>
-                </span>
-                <span className="text-[10px] text-slate-500 font-medium hidden sm:block">
-                  Clinical & Daily Nutrition
-                </span>
-              </div>
+              <span className="font-bold text-lg tracking-tight text-slate-900">
+                CalTrack
+              </span>
             </Link>
 
-            {/* Desktop Navigation Links */}
-            <nav className="hidden md:flex items-center space-x-1 ml-6">
+            <nav className="flex items-center gap-1" aria-label="Main navigation">
               {navLinks.map((link) => {
                 const Icon = link.icon;
                 const isActive = location.pathname === link.path;
@@ -67,13 +84,13 @@ export const Navbar: React.FC<NavbarProps> = ({ onQuickLog }) => {
                   <Link
                     key={link.path}
                     to={link.path}
-                    className={`flex items-center space-x-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-colors ${
+                    className={`min-h-[38px] flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                       isActive
-                        ? 'bg-emerald-50 text-emerald-800 font-semibold border border-emerald-200/50'
+                        ? 'bg-green-50 text-green-800 font-semibold border border-green-200'
                         : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                     }`}
                   >
-                    <Icon className={`w-4 h-4 ${isActive ? 'text-emerald-700' : 'text-slate-400'}`} />
+                    <Icon className={`w-4 h-4 ${isActive ? 'text-green-700' : 'text-slate-500'}`} />
                     <span>{link.name}</span>
                   </Link>
                 );
@@ -81,29 +98,35 @@ export const Navbar: React.FC<NavbarProps> = ({ onQuickLog }) => {
             </nav>
           </div>
 
-          {/* Right Section: Target Pill, Log Button, User profile, Logout */}
-          <div className="flex items-center space-x-3">
+          {/* Right Section */}
+          <div className="flex items-center gap-2.5 shrink-0">
             {profile?.targetCalories ? (
-              <div className="hidden sm:flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-slate-50 border border-slate-200 text-xs text-slate-600">
-                <Target className="w-3.5 h-3.5 text-emerald-600" />
-                <span className="text-slate-500">Goal:</span>
-                <span className="font-semibold text-slate-800">{profile.targetCalories} kcal</span>
+              <div className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-50 border border-slate-200 text-xs text-slate-700">
+                <Target className="w-3.5 h-3.5 text-green-700" />
+                <span>Goal:</span>
+                <span className="font-semibold text-slate-900 tabular-nums">
+                  {profile.targetCalories.toLocaleString()} kcal
+                </span>
               </div>
             ) : null}
 
-            {onQuickLog && (
+            {showNavbarQuickLog && (
               <button
+                type="button"
                 onClick={onQuickLog}
-                className="hidden sm:flex items-center space-x-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs active:scale-95 transition-all"
+                className="hidden sm:inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold transition-colors"
               >
-                <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                <span>Log Meal</span>
+                <Plus className="w-3.5 h-3.5 text-green-700" />
+                <span>Log food</span>
               </button>
             )}
 
-            <div className="flex items-center space-x-2 sm:pl-3 sm:border-l sm:border-slate-200">
-              <div className="flex items-center space-x-2">
-                <div className="w-8 h-8 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-800 flex items-center justify-center font-bold text-xs uppercase">
+            <div className="flex items-center gap-2 sm:pl-2.5 sm:border-l sm:border-slate-200">
+              <div className="flex items-center gap-2">
+                <div
+                  className="w-8 h-8 rounded-full bg-green-50 border border-green-200 text-green-800 flex items-center justify-center font-bold text-xs uppercase"
+                  aria-hidden="true"
+                >
                   {username ? username.slice(0, 2) : 'U'}
                 </div>
                 <span className="text-sm font-medium text-slate-700 hidden lg:inline">
@@ -112,9 +135,11 @@ export const Navbar: React.FC<NavbarProps> = ({ onQuickLog }) => {
               </div>
 
               <button
+                type="button"
                 onClick={handleLogout}
+                aria-label="Sign out"
                 title="Sign out"
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
               >
                 <LogOut className="w-4 h-4" />
               </button>
