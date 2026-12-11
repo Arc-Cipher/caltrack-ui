@@ -1,88 +1,112 @@
 import React from 'react';
-import { Dumbbell, Wheat, Droplets } from 'lucide-react';
 
-interface MacroCardProps {
-  type: 'protein' | 'carbs' | 'fat';
-  grams: number;
-  totalCalories: number;
+interface MacroSummaryRowProps {
+  proteinGrams: number;
+  carbsGrams: number;
+  fatGrams: number;
 }
 
-export const MacroCard: React.FC<MacroCardProps> = ({ type, grams, totalCalories }) => {
-  const configs = {
-    protein: {
-      title: 'Protein',
-      icon: Dumbbell,
-      caloriesPerGram: 4,
-      textColor: 'text-blue-700',
-      badgeBg: 'bg-blue-50 text-blue-800 border-blue-200/70',
-      iconBg: 'bg-blue-100/60 text-blue-700',
-      barColor: 'bg-blue-600',
+export const MacroCard: React.FC<MacroSummaryRowProps> = ({
+  proteinGrams,
+  carbsGrams,
+  fatGrams,
+}) => {
+  const proteinKcal = proteinGrams * 4;
+  const carbsKcal = carbsGrams * 4;
+  const fatKcal = fatGrams * 9;
+  const totalMacroKcal = proteinKcal + carbsKcal + fatKcal;
+
+  const proteinPct = totalMacroKcal > 0 ? Math.round((proteinKcal / totalMacroKcal) * 100) : 0;
+  const carbsPct = totalMacroKcal > 0 ? Math.round((carbsKcal / totalMacroKcal) * 100) : 0;
+  const fatPct = totalMacroKcal > 0 ? Math.round((fatKcal / totalMacroKcal) * 100) : 0;
+
+  const items = [
+    {
+      label: 'Protein',
+      grams: proteinGrams,
+      kcal: proteinKcal,
+      pct: proteinPct,
+      dotColor: 'bg-sky-600',
+      barColor: 'bg-sky-600',
     },
-    carbs: {
-      title: 'Carbohydrates',
-      icon: Wheat,
-      caloriesPerGram: 4,
-      textColor: 'text-amber-800',
-      badgeBg: 'bg-amber-50 text-amber-900 border-amber-200/70',
-      iconBg: 'bg-amber-100/60 text-amber-700',
+    {
+      label: 'Carbs',
+      grams: carbsGrams,
+      kcal: carbsKcal,
+      pct: carbsPct,
+      dotColor: 'bg-amber-500',
       barColor: 'bg-amber-500',
     },
-    fat: {
-      title: 'Healthy Fats',
-      icon: Droplets,
-      caloriesPerGram: 9,
-      textColor: 'text-rose-700',
-      badgeBg: 'bg-rose-50 text-rose-800 border-rose-200/70',
-      iconBg: 'bg-rose-100/60 text-rose-700',
-      barColor: 'bg-rose-500',
+    {
+      label: 'Fat',
+      grams: fatGrams,
+      kcal: fatKcal,
+      pct: fatPct,
+      dotColor: 'bg-violet-600',
+      barColor: 'bg-violet-600',
     },
-  };
-
-  const config = configs[type];
-  const Icon = config.icon;
-  const macroCalories = grams * config.caloriesPerGram;
-  const percentageOfTotal = totalCalories > 0 ? Math.min(Math.round((macroCalories / totalCalories) * 100), 100) : 0;
+  ];
 
   return (
-    <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs flex flex-col justify-between">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center space-x-2.5">
-          <div className={`p-2 rounded-xl ${config.iconBg}`}>
-            <Icon className="w-4 h-4" />
-          </div>
-          <div>
-            <h4 className="font-semibold text-xs text-slate-800 uppercase tracking-wider">
-              {config.title}
-            </h4>
-            <span className="text-[11px] text-slate-400 font-medium">
-              {config.caloriesPerGram} kcal/g
-            </span>
-          </div>
-        </div>
-
-        <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${config.badgeBg}`}>
-          {percentageOfTotal}%
+    <div className="ct-card p-5 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-bold text-slate-900">Macronutrients</h2>
+        <span className="text-xs text-slate-600">
+          % of macro-derived calories ({Math.round(totalMacroKcal).toLocaleString()} kcal)
         </span>
       </div>
 
-      <div className="mt-4">
-        <div className="flex items-baseline space-x-1">
-          <span className="text-2xl font-black text-slate-900 tracking-tight">
-            {grams.toFixed(1)}
-          </span>
-          <span className="text-xs text-slate-500 font-medium">g</span>
-        </div>
-        <div className="text-xs text-slate-500 mt-0.5">
-          {macroCalories.toFixed(0)} kcal
-        </div>
+      {/* Compact 3-column macro row */}
+      <div className="grid grid-cols-3 gap-3">
+        {items.map((item) => (
+          <div key={item.label} className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+            <div className="flex items-center justify-between gap-1">
+              <div className="flex items-center gap-1.5">
+                <span className={`w-2 h-2 rounded-full ${item.dotColor}`} aria-hidden="true" />
+                <span className="text-xs font-semibold text-slate-700">{item.label}</span>
+              </div>
+              <span className="text-xs font-semibold text-slate-700 tabular-nums">
+                {totalMacroKcal > 0 ? `${item.pct}%` : '—'}
+              </span>
+            </div>
+            <div className="mt-1.5 flex items-baseline gap-1">
+              <span className="text-lg sm:text-xl font-bold text-slate-900 tabular-nums">
+                {item.grams.toFixed(1)}
+              </span>
+              <span className="text-xs text-slate-600">g</span>
+            </div>
+            <p className="text-xs text-slate-600 mt-0.5 tabular-nums">
+              {Math.round(item.kcal)} kcal
+            </p>
+          </div>
+        ))}
       </div>
 
-      {/* Subtle modern progress bar */}
-      <div className="w-full bg-slate-100 rounded-full h-1.5 mt-3 overflow-hidden">
-        <div
-          className={`h-full ${config.barColor} transition-all duration-500 rounded-full`}
-          style={{ width: `${percentageOfTotal}%` }}
-        />
+      {/* Consistent Macro Distribution Bar (same macro-derived kcal denominator) */}
+      <div>
+        <div className="w-full h-2.5 rounded-full overflow-hidden flex bg-slate-100">
+          {totalMacroKcal > 0 ? (
+            <>
+              <div
+                className="bg-sky-600 transition-all duration-500"
+                style={{ width: `${proteinPct}%` }}
+                title={`Protein: ${proteinPct}%`}
+              />
+              <div
+                className="bg-amber-500 transition-all duration-500"
+                style={{ width: `${carbsPct}%` }}
+                title={`Carbs: ${carbsPct}%`}
+              />
+              <div
+                className="bg-violet-600 transition-all duration-500"
+                style={{ width: `${fatPct}%` }}
+                title={`Fat: ${fatPct}%`}
+              />
+            </>
+          ) : (
+            <div className="w-full bg-slate-200" />
+          )}
+        </div>
       </div>
     </div>
   );
