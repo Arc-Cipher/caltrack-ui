@@ -1,39 +1,38 @@
 import React, { useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { Toaster } from 'sonner';
+import { Loader2 } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Navbar } from './components/Navbar';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { AddFoodModal } from './components/AddFoodModal';
+import { ServerWakeBanner } from './components/ServerWakeBanner';
 import { AuthPage } from './pages/AuthPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { FoodLogPage } from './pages/FoodLogPage';
 import { CustomMealsPage } from './pages/CustomMealsPage';
 import { ProfilePage } from './pages/ProfilePage';
-import { Loader2 } from 'lucide-react';
+import { NotFoundPage } from './pages/NotFoundPage';
 
 const AppLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [isQuickLogOpen, setIsQuickLogOpen] = useState(false);
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col selection:bg-emerald-600 selection:text-white">
-      {/* Top Navbar for desktop and tablet */}
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
       <Navbar onQuickLog={() => setIsQuickLogOpen(true)} />
 
-      {/* Main Content Area: pb-24 for mobile to avoid bottom nav overlap, pb-12 on desktop */}
-      <main className="flex-1 pb-24 md:pb-12">
+      {/* Bottom padding ensures fixed MobileBottomNav never covers the last content */}
+      <main className="flex-1 pb-28 md:pb-12">
         {children}
       </main>
 
-      {/* Bottom Navigation for mobile-first thumb navigation */}
       <MobileBottomNav onOpenLogModal={() => setIsQuickLogOpen(true)} />
 
-      {/* Global Quick Log Food Modal */}
       <AddFoodModal
         isOpen={isQuickLogOpen}
         onClose={() => setIsQuickLogOpen(false)}
         onSuccess={() => {
           setIsQuickLogOpen(false);
-          // Trigger a window event so current page can refresh if needed
           window.dispatchEvent(new Event('caltrack-food-logged'));
         }}
       />
@@ -46,11 +45,9 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center space-y-3 text-emerald-700">
-        <Loader2 className="w-8 h-8 animate-spin" />
-        <span className="text-xs font-semibold tracking-wide text-slate-600">
-          Loading health data...
-        </span>
+      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center gap-3 text-green-700">
+        <Loader2 className="w-7 h-7 animate-spin" />
+        <span className="text-sm font-medium text-slate-700">Loading your account...</span>
       </div>
     );
   }
@@ -67,8 +64,8 @@ const PublicOnlyRoute: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center text-emerald-700">
-        <Loader2 className="w-8 h-8 animate-spin" />
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center text-green-700">
+        <Loader2 className="w-7 h-7 animate-spin" />
       </div>
     );
   }
@@ -83,6 +80,8 @@ const PublicOnlyRoute: React.FC<{ children: React.ReactNode }> = ({ children }) 
 export const App: React.FC = () => {
   return (
     <AuthProvider>
+      <ServerWakeBanner />
+      <Toaster position="top-right" richColors closeButton />
       <BrowserRouter>
         <Routes>
           <Route
@@ -134,7 +133,7 @@ export const App: React.FC = () => {
             }
           />
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>
