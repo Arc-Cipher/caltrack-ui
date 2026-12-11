@@ -1,6 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 import { useAuth } from '../context/AuthContext';
+import { ConfirmDialog } from './ConfirmDialog';
 import {
   Activity,
   LayoutDashboard,
@@ -27,11 +29,13 @@ export const Navbar: React.FC<NavbarProps> = ({ onQuickLog }) => {
   const { username, profile, logout, isAuthenticated } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+  const [isLogoutDialogOpen, setIsLogoutDialogOpen] = useState(false);
 
   if (!isAuthenticated) return null;
 
-  const handleLogout = async () => {
+  const handleConfirmLogout = async () => {
     await logout();
+    toast.success('Signed out');
     navigate('/login');
   };
 
@@ -48,7 +52,8 @@ export const Navbar: React.FC<NavbarProps> = ({ onQuickLog }) => {
   const showNavbarQuickLog = Boolean(onQuickLog && !hasPageLogButton);
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-xs border-b border-slate-200">
+    <>
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-xs border-b border-slate-200">
       <div className="ct-container">
         <div className="flex items-center justify-between h-16 gap-3">
           {/* Mobile Header: Logo + Current Page Title */}
@@ -136,7 +141,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onQuickLog }) => {
 
               <button
                 type="button"
-                onClick={handleLogout}
+                onClick={() => setIsLogoutDialogOpen(true)}
                 aria-label="Sign out"
                 title="Sign out"
                 className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
@@ -147,6 +152,18 @@ export const Navbar: React.FC<NavbarProps> = ({ onQuickLog }) => {
           </div>
         </div>
       </div>
-    </header>
+
+      </header>
+
+      <ConfirmDialog
+        isOpen={isLogoutDialogOpen}
+        onClose={() => setIsLogoutDialogOpen(false)}
+        onConfirm={handleConfirmLogout}
+        title="Sign out?"
+        description="You will need to sign in again to access your calorie logs and profile."
+        confirmLabel="Sign out"
+        variant="default"
+      />
+    </>
   );
 };
