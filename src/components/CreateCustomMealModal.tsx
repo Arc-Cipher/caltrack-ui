@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { X, Plus, UtensilsCrossed, Loader2, AlertCircle } from 'lucide-react';
+import { toast } from 'sonner';
+import { X, Plus, Loader2, AlertTriangle } from 'lucide-react';
 import { customMealsApi } from '../services/api';
 import type { CustomMeal, CreateCustomMealPayload } from '../types';
 
@@ -18,16 +19,26 @@ export const CreateCustomMealModal: React.FC<CreateCustomMealModalProps> = ({
 }) => {
   const [name, setName] = useState('');
   const [calories, setCalories] = useState<number | ''>('');
+  const [caloriesManuallyEdited, setCaloriesManuallyEdited] = useState(false);
   const [protein, setProtein] = useState<number | ''>('');
   const [carbs, setCarbs] = useState<number | ''>('');
   const [fat, setFat] = useState<number | ''>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const resetForm = () => {
+    setName('');
+    setCalories('');
+    setCaloriesManuallyEdited(false);
+    setProtein('');
+    setCarbs('');
+    setFat('');
+  };
 
   useEffect(() => {
     if (mealToEdit) {
       setName(mealToEdit.name);
       setCalories(mealToEdit.calories);
+      setCaloriesManuallyEdited(true);
       setProtein(mealToEdit.protein100Grams);
       setCarbs(mealToEdit.carbs100Grams);
       setFat(mealToEdit.fat100Grams);
@@ -36,31 +47,57 @@ export const CreateCustomMealModal: React.FC<CreateCustomMealModalProps> = ({
     }
   }, [mealToEdit, isOpen]);
 
-  const resetForm = () => {
-    setName('');
-    setCalories('');
-    setProtein('');
-    setCarbs('');
-    setFat('');
-    setErrorMessage(null);
-  };
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isSubmitting) onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, isSubmitting, onClose]);
+
+  const hasAnyMacro = protein !== '' || carbs !== '' || fat !== '';
+  const estimatedCalories =
+    Math.round(((Number(protein) || 0) * 4 + (Number(carbs) || 0) * 4 + (Number(fat) || 0) * 9) * 10) /
+    10;
+
+  // Auto-suggest calories from macros (4/4/9) until user edits calories directly
+  useEffect(() => {
+    if (!caloriesManuallyEdited) {
+      if (hasAnyMacro) {
+        setCalories(estimatedCalories);
+      } else {
+        setCalories('');
+      }
+    }
+  }, [estimatedCalories, hasAnyMacro, caloriesManuallyEdited]);
 
   if (!isOpen) return null;
+
+  const numericCalories = calories === '' ? null : Number(calories);
+  const diffPct =
+    numericCalories !== null && estimatedCalories > 0
+      ? Math.abs(numericCalories - estimatedCalories) / estimatedCalories
+      : 0;
+  const showCaloriesWarning =
+    numericCalories !== null &&
+    hasAnyMacro &&
+    ((estimatedCalories > 0 && diffPct > 0.1) ||
+      (estimatedCalories === 0 && numericCalories > 0));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) {
-      setErrorMessage('Please enter a meal or recipe name.');
+      toast.error('Please enter a meal name.');
       return;
     }
     if (calories === '' || protein === '' || carbs === '' || fat === '') {
-      setErrorMessage('Please provide values for calories, protein, carbs, and fat per 100g.');
+      toast.error('Please fill in calories, protein, carbs, and fat per 100g.');
       return;
     }
 
     try {
       setIsSubmitting(true);
-      setErrorMessage(null);
 
       const payload: CreateCustomMealPayload = {
         name: name.trim(),
@@ -72,8 +109,10 @@ export const CreateCustomMealModal: React.FC<CreateCustomMealModalProps> = ({
 
       if (mealToEdit) {
         await customMealsApi.update(mealToEdit.id, payload);
+        toast.success(`Updated "${payload.name}"`);
       } else {
         await customMealsApi.create(payload);
+        toast.success(`Created "${payload.name}"`);
       }
 
       try {
@@ -82,9 +121,10 @@ export const CreateCustomMealModal: React.FC<CreateCustomMealModalProps> = ({
         resetForm();
         onClose();
       }
-    } catch (err: any) {
-      setErrorMessage(
-        err.response?.data?.message || err.message || 'Failed to save custom recipe.'
+    } catch (err: unknown) {
+      const axiosErr = err as { response?: { data?: { message?: string } }; message?: string };
+      toast.error(
+        axiosErr.response?.data?.message || axiosErr.message || 'Failed to save custom meal.'
       );
     } finally {
       setIsSubmitting(false);
@@ -92,158 +132,186 @@ export const CreateCustomMealModal: React.FC<CreateCustomMealModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="relative w-full max-w-lg bg-white border border-slate-200 rounded-t-2xl sm:rounded-2xl shadow-xl overflow-hidden flex flex-col">
-        {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-white">
-          <div className="flex items-center space-x-2.5">
-            <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold">
-              <UtensilsCrossed className="w-4 h-4" />
-            </div>
-            <div>
-              <h2 className="text-base font-bold text-slate-900">
-                {mealToEdit ? 'Edit Custom Recipe' : 'New Custom Recipe'}
-              </h2>
-              <p className="text-xs text-slate-500">Define nutrition profile per 100 grams</p>
-            </div>
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/50"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="custom-meal-modal-title"
+      onClick={() => {
+        if (!isSubmitting) onClose();
+      }}
+    >
+      <div
+        className="relative w-full max-w-lg bg-white border border-slate-200 rounded-t-xl sm:rounded-xl overflow-hidden flex flex-col max-h-[92vh]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 bg-white">
+          <div>
+            <h2 id="custom-meal-modal-title" className="text-base font-bold text-slate-900">
+              {mealToEdit ? 'Edit custom meal' : 'New custom meal'}
+            </h2>
+            <p className="text-xs text-slate-600">Nutrition values per 100 grams</p>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition-colors"
+            aria-label="Close modal"
+            className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center text-slate-500 hover:text-slate-900 rounded-lg hover:bg-slate-100 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
-          {errorMessage && (
-            <div className="flex items-center space-x-2 p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{errorMessage}</span>
-            </div>
-          )}
-
+        <form onSubmit={handleSubmit} className="p-5 space-y-4 overflow-y-auto">
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1">
-              Recipe / Food Name
+            <label htmlFor="meal-name" className="block text-xs font-semibold text-slate-700 mb-1.5">
+              Meal name
             </label>
             <input
+              id="meal-name"
               type="text"
               required
-              placeholder="e.g. Greek Yogurt with Chia & Berries"
+              placeholder="e.g. Greek yogurt bowl"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white"
+              className="ct-input w-full px-3.5 py-2.5 placeholder:text-slate-500"
             />
           </div>
 
-          <div className="bg-slate-50 p-4 rounded-xl border border-slate-200/80 space-y-3">
-            <p className="text-xs font-semibold text-slate-600">
-              Macronutrient Profile <span className="font-normal text-slate-500">(Per 100 grams)</span>
-            </p>
+          <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-slate-700">
+                Macronutrients per 100g
+              </span>
+              {hasAnyMacro && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCalories(estimatedCalories);
+                    setCaloriesManuallyEdited(false);
+                  }}
+                  className="text-xs font-semibold text-green-700 hover:text-green-800 hover:underline"
+                >
+                  Est. {estimatedCalories} kcal
+                </button>
+              )}
+            </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs text-slate-600 font-medium mb-1">
-                  Energy (Calories)
+                <label htmlFor="meal-protein" className="block text-xs text-slate-700 font-medium mb-1">
+                  Protein (g)
                 </label>
-                <div className="relative">
-                  <input
-                    type="number"
-                    step="0.1"
-                    min="0"
-                    required
-                    placeholder="e.g. 140"
-                    value={calories}
-                    onChange={(e) => setCalories(e.target.value === '' ? '' : Number(e.target.value))}
-                    className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  />
-                  <span className="absolute right-3 top-2 text-[10px] text-slate-400 font-medium">kcal</span>
-                </div>
+                <input
+                  id="meal-protein"
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  required
+                  placeholder="0"
+                  value={protein}
+                  onChange={(e) => setProtein(e.target.value === '' ? '' : Number(e.target.value))}
+                  className="ct-input w-full px-3 py-2"
+                />
               </div>
 
               <div>
-                <label className="block text-xs text-blue-700 font-medium mb-1">
-                  Protein
+                <label htmlFor="meal-carbs" className="block text-xs text-slate-700 font-medium mb-1">
+                  Carbohydrates (g)
                 </label>
-                <div className="relative">
-                  <input
-                    type="number"
-                    step="0.1"
-                    min="0"
-                    required
-                    placeholder="e.g. 15.0"
-                    value={protein}
-                    onChange={(e) => setProtein(e.target.value === '' ? '' : Number(e.target.value))}
-                    className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
-                  <span className="absolute right-3 top-2 text-[10px] text-slate-400 font-medium">g</span>
-                </div>
+                <input
+                  id="meal-carbs"
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  required
+                  placeholder="0"
+                  value={carbs}
+                  onChange={(e) => setCarbs(e.target.value === '' ? '' : Number(e.target.value))}
+                  className="ct-input w-full px-3 py-2"
+                />
               </div>
 
               <div>
-                <label className="block text-xs text-amber-700 font-medium mb-1">
-                  Carbohydrates
+                <label htmlFor="meal-fat" className="block text-xs text-slate-700 font-medium mb-1">
+                  Fat (g)
                 </label>
-                <div className="relative">
-                  <input
-                    type="number"
-                    step="0.1"
-                    min="0"
-                    required
-                    placeholder="e.g. 12.0"
-                    value={carbs}
-                    onChange={(e) => setCarbs(e.target.value === '' ? '' : Number(e.target.value))}
-                    className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500"
-                  />
-                  <span className="absolute right-3 top-2 text-[10px] text-slate-400 font-medium">g</span>
-                </div>
+                <input
+                  id="meal-fat"
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  required
+                  placeholder="0"
+                  value={fat}
+                  onChange={(e) => setFat(e.target.value === '' ? '' : Number(e.target.value))}
+                  className="ct-input w-full px-3 py-2"
+                />
               </div>
 
               <div>
-                <label className="block text-xs text-rose-700 font-medium mb-1">
-                  Fat
+                <label htmlFor="meal-calories" className="block text-xs text-slate-700 font-medium mb-1">
+                  Calories (kcal)
                 </label>
-                <div className="relative">
-                  <input
-                    type="number"
-                    step="0.1"
-                    min="0"
-                    required
-                    placeholder="e.g. 3.5"
-                    value={fat}
-                    onChange={(e) => setFat(e.target.value === '' ? '' : Number(e.target.value))}
-                    className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-rose-500"
-                  />
-                  <span className="absolute right-3 top-2 text-[10px] text-slate-400 font-medium">g</span>
-                </div>
+                <input
+                  id="meal-calories"
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  required
+                  placeholder="Auto from macros"
+                  value={calories}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === '') {
+                      setCalories('');
+                      setCaloriesManuallyEdited(false);
+                    } else {
+                      setCalories(Number(val));
+                      setCaloriesManuallyEdited(true);
+                    }
+                  }}
+                  className="ct-input w-full px-3 py-2"
+                />
               </div>
             </div>
+
+            {showCaloriesWarning && (
+              <div
+                role="status"
+                className="flex items-start gap-2 p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs"
+              >
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
+                <span>
+                  Entered calories ({numericCalories} kcal) differ from the 4/4/9 macro estimate (
+                  {estimatedCalories} kcal) by more than 10%.
+                </span>
+              </div>
+            )}
           </div>
 
-          <div className="flex items-center justify-end space-x-2 pt-2">
+          <div className="flex items-center justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 rounded-lg hover:bg-slate-100 transition-colors"
+              className="min-h-[44px] sm:min-h-[38px] px-4 py-2 text-sm font-semibold text-slate-700 hover:text-slate-900 rounded-lg hover:bg-slate-100 transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="flex items-center space-x-1.5 px-5 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 rounded-lg shadow-xs transition-all"
+              className="min-h-[44px] sm:min-h-[38px] inline-flex items-center gap-1.5 px-5 py-2 text-sm font-semibold text-white bg-green-700 hover:bg-green-800 disabled:opacity-50 rounded-lg transition-colors"
             >
               {isSubmitting ? (
                 <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <Loader2 className="w-4 h-4 animate-spin" />
                   <span>Saving...</span>
                 </>
               ) : (
                 <>
-                  <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                  <span>{mealToEdit ? 'Save Changes' : 'Create Recipe'}</span>
+                  <Plus className="w-4 h-4" />
+                  <span>{mealToEdit ? 'Save changes' : 'Create meal'}</span>
                 </>
               )}
             </button>
