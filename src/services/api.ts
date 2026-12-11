@@ -16,8 +16,10 @@ export const TOKEN_STORAGE_KEY = 'caltrack_jwt_token';
 export const USERNAME_STORAGE_KEY = 'caltrack_username';
 export const SERVER_WAKING_EVENT = 'caltrack-server-waking';
 
+const apiBaseOrigin = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '');
+
 const api = axios.create({
-  baseURL: `${import.meta.env.VITE_API_URL ?? ''}/api/v1`,
+  baseURL: `${apiBaseOrigin}/api/v1`,
   timeout: 60000,
   headers: {
     'Content-Type': 'application/json',
