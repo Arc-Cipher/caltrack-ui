@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  X, 
-  Search, 
-  UtensilsCrossed, 
-  Globe, 
-  Loader2, 
-  Check, 
-  Plus, 
-  AlertCircle 
+import { toast } from 'sonner';
+import {
+  X,
+  Search,
+  UtensilsCrossed,
+  Globe,
+  Loader2,
+  Check,
+  Plus,
 } from 'lucide-react';
 import { foodLogApi, customMealsApi } from '../services/api';
 import type { MealType, FoodSearchResult, CustomMeal, CreateFoodLogPayload } from '../types';
@@ -17,9 +17,16 @@ interface AddFoodModalProps {
   onClose: () => void;
   onSuccess: () => void | Promise<void>;
   initialMealType?: MealType;
-  /** When set, opens the modal on the custom tab with this meal already selected */
   preSelectedCustomMeal?: CustomMeal;
 }
+
+const MEAL_LABELS: Record<MealType, string> = {
+  BREAKFAST: 'Breakfast',
+  BRUNCH: 'Brunch',
+  LUNCH: 'Lunch',
+  SNACKS: 'Snacks',
+  DINNER: 'Dinner',
+};
 
 export const AddFoodModal: React.FC<AddFoodModalProps> = ({
   isOpen,
@@ -35,13 +42,11 @@ export const AddFoodModal: React.FC<AddFoodModalProps> = ({
   const [isSearching, setIsSearching] = useState(false);
   const [isLoadingCustom, setIsLoadingCustom] = useState(false);
 
-  // Selected item state
   const [selectedCatalogItem, setSelectedCatalogItem] = useState<FoodSearchResult | null>(null);
   const [selectedCustomMeal, setSelectedCustomMeal] = useState<CustomMeal | null>(null);
   const [amount, setAmount] = useState<number>(100);
   const [mealType, setMealType] = useState<MealType>(initialMealType);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (initialMealType) {
@@ -49,7 +54,6 @@ export const AddFoodModal: React.FC<AddFoodModalProps> = ({
     }
   }, [initialMealType]);
 
-  // If a custom meal is passed in (from CustomMealsPage quick-log), switch to that tab and pre-select it
   useEffect(() => {
     if (preSelectedCustomMeal && isOpen) {
       setTab('custom');
@@ -64,6 +68,15 @@ export const AddFoodModal: React.FC<AddFoodModalProps> = ({
     }
   }, [isOpen, tab]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isSubmitting) handleClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, isSubmitting]);
+
   const loadCustomMeals = async () => {
     try {
       setIsLoadingCustom(true);
@@ -71,6 +84,7 @@ export const AddFoodModal: React.FC<AddFoodModalProps> = ({
       setCustomMeals(meals);
     } catch (err) {
       console.error('Failed to load custom meals:', err);
+      toast.error('Could not load custom meals.');
     } finally {
       setIsLoadingCustom(false);
     }
@@ -85,11 +99,11 @@ export const AddFoodModal: React.FC<AddFoodModalProps> = ({
     const timer = setTimeout(async () => {
       try {
         setIsSearching(true);
-        setErrorMessage(null);
         const results = await foodLogApi.searchFoods(query.trim());
         setSearchResults(results);
       } catch (err) {
         console.error('Search failed:', err);
+        toast.error('Food search failed. Please try again.');
       } finally {
         setIsSearching(false);
       }
@@ -103,13 +117,11 @@ export const AddFoodModal: React.FC<AddFoodModalProps> = ({
   const handleSelectCatalogItem = (item: FoodSearchResult) => {
     setSelectedCatalogItem(item);
     setSelectedCustomMeal(null);
-    setErrorMessage(null);
   };
 
   const handleSelectCustomMeal = (meal: CustomMeal) => {
     setSelectedCustomMeal(meal);
     setSelectedCatalogItem(null);
-    setErrorMessage(null);
   };
 
   const multiplier = (amount || 0) / 100.0;
@@ -142,17 +154,16 @@ export const AddFoodModal: React.FC<AddFoodModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedCatalogItem && !selectedCustomMeal) {
-      setErrorMessage('Please select a food item or custom meal first.');
+      toast.error('Please select a food item or custom meal first.');
       return;
     }
-    if (amount <= 0) {
-      setErrorMessage('Amount in grams must be greater than 0.');
+    if (!amount || amount <= 0) {
+      toast.error('Amount in grams must be greater than 0.');
       return;
     }
 
     try {
       setIsSubmitting(true);
-      setErrorMessage(null);
 
       const payload: CreateFoodLogPayload = {
         amount,
@@ -167,116 +178,122 @@ export const AddFoodModal: React.FC<AddFoodModalProps> = ({
       }
 
       await foodLogApi.createLog(payload);
+      toast.success(`Logged ${preview.name} to ${MEAL_LABELS[mealType]}`);
       try {
         await onSuccess();
       } finally {
         handleClose();
       }
-    } catch (err: any) {
-      setErrorMessage(
-        err.response?.data?.message || err.message || 'Failed to log food. Please try again.'
+    } catch (err: unknown) {
+      const axiosErr = err as { response?: { data?: { message?: string } }; message?: string };
+      toast.error(
+        axiosErr.response?.data?.message || axiosErr.message || 'Failed to log food.'
       );
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleClose = () => {
+  function handleClose() {
     setSelectedCatalogItem(null);
     setSelectedCustomMeal(null);
     setQuery('');
     setSearchResults([]);
-    setErrorMessage(null);
     setAmount(100);
     onClose();
-  };
+  }
 
   const mealTypes: MealType[] = ['BREAKFAST', 'BRUNCH', 'LUNCH', 'SNACKS', 'DINNER'];
   const gramPresets = [50, 100, 150, 200, 250];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="relative w-full max-w-2xl bg-white border border-slate-200 rounded-t-2xl sm:rounded-2xl shadow-xl overflow-hidden flex flex-col max-h-[92vh] sm:max-h-[85vh]">
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-900/50"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="add-food-modal-title"
+      onClick={() => {
+        if (!isSubmitting) handleClose();
+      }}
+    >
+      <div
+        className="relative w-full max-w-2xl bg-white border border-slate-200 rounded-t-xl sm:rounded-xl overflow-hidden flex flex-col max-h-[92vh] sm:max-h-[85vh]"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 bg-white">
-          <div className="flex items-center space-x-2.5">
-            <div className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold">
-              <Plus className="w-4 h-4 stroke-[2.5]" />
-            </div>
-            <div>
-              <h2 className="text-base font-bold text-slate-900">Log Nutrition Item</h2>
-              <p className="text-xs text-slate-500">Record food to your clinical diary</p>
-            </div>
+        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 bg-white">
+          <div>
+            <h2 id="add-food-modal-title" className="text-base font-bold text-slate-900">
+              Log food
+            </h2>
+            <p className="text-xs text-slate-600">Search foods or choose a custom meal</p>
           </div>
           <button
+            type="button"
             onClick={handleClose}
-            className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition-colors"
+            aria-label="Close modal"
+            className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center text-slate-500 hover:text-slate-900 rounded-lg hover:bg-slate-100 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Tab Selector */}
-        <div className="flex border-b border-slate-100 px-5 pt-2 bg-slate-50/60">
+        <div className="flex border-b border-slate-200 px-5 bg-slate-50 gap-2" role="tablist">
           <button
             type="button"
+            role="tab"
+            aria-selected={tab === 'search'}
             onClick={() => {
               setTab('search');
               setSelectedCustomMeal(null);
             }}
-            className={`flex items-center space-x-2 pb-2.5 px-3 text-xs font-semibold border-b-2 transition-colors ${
+            className={`min-h-[44px] flex items-center gap-2 px-3 text-sm font-semibold border-b-2 transition-colors ${
               tab === 'search'
-                ? 'border-emerald-600 text-emerald-800 font-bold'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
+                ? 'border-green-700 text-green-800'
+                : 'border-transparent text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Globe className="w-3.5 h-3.5" />
-            <span>Search Food Catalog (USDA)</span>
+            <Globe className="w-4 h-4" />
+            <span>Food catalog</span>
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={tab === 'custom'}
             onClick={() => {
               setTab('custom');
               setSelectedCatalogItem(null);
             }}
-            className={`flex items-center space-x-2 pb-2.5 px-3 text-xs font-semibold border-b-2 transition-colors ml-2 ${
+            className={`min-h-[44px] flex items-center gap-2 px-3 text-sm font-semibold border-b-2 transition-colors ${
               tab === 'custom'
-                ? 'border-emerald-600 text-emerald-800 font-bold'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
+                ? 'border-green-700 text-green-800'
+                : 'border-transparent text-slate-600 hover:text-slate-900'
             }`}
           >
-            <UtensilsCrossed className="w-3.5 h-3.5" />
-            <span>My Custom Recipes</span>
+            <UtensilsCrossed className="w-4 h-4" />
+            <span>Custom meals</span>
           </button>
         </div>
 
-        {/* Modal Scroll Area */}
+        {/* Body */}
         <div className="p-5 overflow-y-auto space-y-5 flex-1">
-          {errorMessage && (
-            <div className="flex items-center space-x-2 p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{errorMessage}</span>
-            </div>
-          )}
-
-          {/* Search Tab */}
           {tab === 'search' && (
             <div className="space-y-3">
               <div className="relative">
-                <Search className="absolute left-3.5 top-3 w-4 h-4 text-slate-400" />
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 pointer-events-none" />
                 <input
                   type="text"
-                  placeholder="Search foods (e.g. Oatmeal, Chicken breast, Brown rice, Apple)..."
+                  placeholder="Search foods (e.g. Oatmeal, Chicken breast, Apple)"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white"
+                  className="ct-input w-full pl-10 pr-10 py-2.5 placeholder:text-slate-500"
                 />
                 {isSearching && (
-                  <Loader2 className="absolute right-3.5 top-3 w-4 h-4 text-emerald-600 animate-spin" />
+                  <Loader2 className="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-green-700 animate-spin" />
                 )}
               </div>
 
-              {/* Search Results List */}
               <div className="max-h-52 overflow-y-auto space-y-1.5 pr-1">
                 {searchResults.length > 0 ? (
                   searchResults.map((item) => {
@@ -286,48 +303,49 @@ export const AddFoodModal: React.FC<AddFoodModalProps> = ({
                         type="button"
                         key={item.fdcId}
                         onClick={() => handleSelectCatalogItem(item)}
-                        className={`w-full text-left p-3 rounded-xl border transition-all flex items-center justify-between ${
+                        className={`w-full min-h-[44px] text-left p-3 rounded-lg border transition-colors flex items-center justify-between ${
                           isSelected
-                            ? 'bg-emerald-50 border-emerald-400 shadow-xs'
-                            : 'bg-white border-slate-200/80 hover:bg-slate-50'
+                            ? 'bg-green-50 border-green-600'
+                            : 'bg-white border-slate-200 hover:bg-slate-50'
                         }`}
                       >
                         <div className="min-w-0 pr-3">
                           <p className="text-sm font-semibold text-slate-900 truncate">{item.name}</p>
-                          <div className="flex items-center space-x-3 text-xs text-slate-500 mt-1">
-                            <span className="font-semibold text-emerald-800">{item.calories} kcal <span className="font-normal text-slate-400">/ 100g</span></span>
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-600 mt-1">
+                            <span className="font-semibold text-green-800">
+                              {item.calories} kcal / 100g
+                            </span>
                             <span>P: {item.proteinGrams}g</span>
                             <span>C: {item.carbsGrams}g</span>
                             <span>F: {item.fatGrams}g</span>
                           </div>
                         </div>
                         {isSelected && (
-                          <div className="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
-                            <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                          <div className="w-5 h-5 rounded-full bg-green-700 text-white flex items-center justify-center shrink-0">
+                            <Check className="w-3.5 h-3.5" />
                           </div>
                         )}
                       </button>
                     );
                   })
                 ) : query.length >= 2 && !isSearching ? (
-                  <p className="text-center py-6 text-xs text-slate-400">
-                    No results found in USDA food catalog.
+                  <p className="text-center py-6 text-sm text-slate-600">
+                    No results found. Try a different search term.
                   </p>
                 ) : (
-                  <p className="text-center py-6 text-xs text-slate-400">
-                    Type at least 2 characters to search foods from the USDA catalog.
+                  <p className="text-center py-6 text-sm text-slate-600">
+                    Type at least 2 characters to search foods.
                   </p>
                 )}
               </div>
             </div>
           )}
 
-          {/* Custom Meals Tab */}
           {tab === 'custom' && (
             <div className="space-y-3">
               {isLoadingCustom ? (
                 <div className="flex items-center justify-center py-8">
-                  <Loader2 className="w-6 h-6 text-emerald-600 animate-spin" />
+                  <Loader2 className="w-6 h-6 text-green-700 animate-spin" />
                 </div>
               ) : customMeals.length > 0 ? (
                 <div className="max-h-52 overflow-y-auto space-y-1.5 pr-1">
@@ -338,24 +356,26 @@ export const AddFoodModal: React.FC<AddFoodModalProps> = ({
                         type="button"
                         key={meal.id}
                         onClick={() => handleSelectCustomMeal(meal)}
-                        className={`w-full text-left p-3 rounded-xl border transition-all flex items-center justify-between ${
+                        className={`w-full min-h-[44px] text-left p-3 rounded-lg border transition-colors flex items-center justify-between ${
                           isSelected
-                            ? 'bg-emerald-50 border-emerald-400 shadow-xs'
-                            : 'bg-white border-slate-200/80 hover:bg-slate-50'
+                            ? 'bg-green-50 border-green-600'
+                            : 'bg-white border-slate-200 hover:bg-slate-50'
                         }`}
                       >
                         <div className="min-w-0 pr-3">
                           <p className="text-sm font-semibold text-slate-900 truncate">{meal.name}</p>
-                          <div className="flex items-center space-x-3 text-xs text-slate-500 mt-1">
-                            <span className="font-semibold text-emerald-800">{meal.calories} kcal <span className="font-normal text-slate-400">/ 100g</span></span>
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-600 mt-1">
+                            <span className="font-semibold text-green-800">
+                              {meal.calories} kcal / 100g
+                            </span>
                             <span>P: {meal.protein100Grams}g</span>
                             <span>C: {meal.carbs100Grams}g</span>
                             <span>F: {meal.fat100Grams}g</span>
                           </div>
                         </div>
                         {isSelected && (
-                          <div className="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
-                            <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                          <div className="w-5 h-5 rounded-full bg-green-700 text-white flex items-center justify-center shrink-0">
+                            <Check className="w-3.5 h-3.5" />
                           </div>
                         )}
                       </button>
@@ -363,58 +383,55 @@ export const AddFoodModal: React.FC<AddFoodModalProps> = ({
                   })}
                 </div>
               ) : (
-                <div className="text-center py-8 text-xs text-slate-400">
-                  <p>You haven't saved any custom recipes yet.</p>
-                  <p className="mt-1">Add recipes from the Custom Meals tab.</p>
+                <div className="text-center py-8 text-sm text-slate-600">
+                  <p>You don&apos;t have any custom meals yet.</p>
                 </div>
               )}
             </div>
           )}
 
-          {/* Portion Configuration & Scaled Macros */}
+          {/* Portion & Meal Type */}
           {(selectedCatalogItem || selectedCustomMeal) && (
-            <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="text-[10px] uppercase font-bold text-emerald-800 tracking-wider">
-                    Selected Item
-                  </span>
-                  <h4 className="text-sm font-bold text-slate-900 mt-0.5 truncate max-w-xs sm:max-w-sm">
-                    {preview.name}
-                  </h4>
+            <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <span className="text-xs font-semibold text-green-800 block">Selected item</span>
+                  <h3 className="text-sm font-bold text-slate-900 truncate">{preview.name}</h3>
                 </div>
-                <div className="text-right">
-                  <span className="text-base font-extrabold text-slate-900">{preview.calories}</span>
-                  <span className="text-xs text-slate-500 ml-1">kcal</span>
+                <div className="text-right shrink-0">
+                  <span className="text-base font-bold text-slate-900 tabular-nums">
+                    {preview.calories}
+                  </span>
+                  <span className="text-xs text-slate-600 ml-1">kcal</span>
                 </div>
               </div>
 
-              {/* Portion size */}
               <div>
-                <div className="flex items-center justify-between text-xs text-slate-600 font-medium mb-1.5">
-                  <span>Portion Size</span>
-                  <span className="font-semibold text-slate-900">{amount} grams</span>
+                <div className="flex items-center justify-between text-xs text-slate-700 font-medium mb-1.5">
+                  <label htmlFor="portion-grams">Portion size</label>
+                  <span className="font-semibold text-slate-900">{amount} g</span>
                 </div>
-                <div className="flex items-center space-x-2">
+                <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
                   <input
+                    id="portion-grams"
                     type="number"
                     min="1"
                     max="5000"
                     step="1"
                     value={amount}
                     onChange={(e) => setAmount(Number(e.target.value))}
-                    className="w-24 px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-slate-900 font-semibold text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className="ct-input w-24 px-3 py-2 font-semibold text-slate-900"
                   />
-                  <div className="flex space-x-1 flex-1">
+                  <div className="grid grid-cols-5 gap-1.5 flex-1 w-full">
                     {gramPresets.map((g) => (
                       <button
                         type="button"
                         key={g}
                         onClick={() => setAmount(g)}
-                        className={`flex-1 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${
+                        className={`min-h-[44px] sm:min-h-[38px] text-xs font-semibold rounded-lg border transition-colors ${
                           amount === g
-                            ? 'bg-emerald-600 text-white border-emerald-600'
-                            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                            ? 'bg-green-700 text-white border-green-700'
+                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
                         }`}
                       >
                         {g}g
@@ -424,40 +441,38 @@ export const AddFoodModal: React.FC<AddFoodModalProps> = ({
                 </div>
               </div>
 
-              {/* Scaled Macro preview badges */}
               <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200 text-center">
-                <div className="p-2 rounded-lg bg-blue-50 border border-blue-100">
-                  <span className="text-[10px] uppercase font-bold text-blue-800">Protein</span>
-                  <p className="text-xs font-extrabold text-slate-900 mt-0.5">{preview.protein}g</p>
+                <div className="p-2 rounded-lg bg-white border border-slate-200">
+                  <span className="text-xs font-medium text-slate-600">Protein</span>
+                  <p className="text-sm font-bold text-slate-900 mt-0.5 tabular-nums">{preview.protein}g</p>
                 </div>
-                <div className="p-2 rounded-lg bg-amber-50 border border-amber-100">
-                  <span className="text-[10px] uppercase font-bold text-amber-800">Carbs</span>
-                  <p className="text-xs font-extrabold text-slate-900 mt-0.5">{preview.carbs}g</p>
+                <div className="p-2 rounded-lg bg-white border border-slate-200">
+                  <span className="text-xs font-medium text-slate-600">Carbs</span>
+                  <p className="text-sm font-bold text-slate-900 mt-0.5 tabular-nums">{preview.carbs}g</p>
                 </div>
-                <div className="p-2 rounded-lg bg-rose-50 border border-rose-100">
-                  <span className="text-[10px] uppercase font-bold text-rose-800">Fat</span>
-                  <p className="text-xs font-extrabold text-slate-900 mt-0.5">{preview.fat}g</p>
+                <div className="p-2 rounded-lg bg-white border border-slate-200">
+                  <span className="text-xs font-medium text-slate-600">Fat</span>
+                  <p className="text-sm font-bold text-slate-900 mt-0.5 tabular-nums">{preview.fat}g</p>
                 </div>
               </div>
 
-              {/* Meal Type radio buttons */}
               <div>
-                <label className="block text-xs text-slate-600 font-medium mb-1.5">
-                  Meal Category
-                </label>
-                <div className="grid grid-cols-5 gap-1.5">
+                <span className="block text-xs text-slate-700 font-semibold mb-1.5">
+                  Meal
+                </span>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
                   {mealTypes.map((type) => (
                     <button
                       type="button"
                       key={type}
                       onClick={() => setMealType(type)}
-                      className={`py-1.5 text-[10px] font-bold rounded-lg uppercase tracking-wider border transition-all ${
+                      className={`min-h-[44px] sm:min-h-[38px] px-2 text-xs font-semibold rounded-lg border transition-colors ${
                         mealType === type
-                          ? 'bg-slate-800 text-white border-slate-800 shadow-xs'
-                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                          ? 'bg-slate-900 text-white border-slate-900'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
                       }`}
                     >
-                      {type}
+                      {MEAL_LABELS[type]}
                     </button>
                   ))}
                 </div>
@@ -467,11 +482,11 @@ export const AddFoodModal: React.FC<AddFoodModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end space-x-3 px-5 py-3 border-t border-slate-100 bg-slate-50">
+        <div className="flex items-center justify-end gap-2 px-5 py-3.5 border-t border-slate-200 bg-slate-50">
           <button
             type="button"
             onClick={handleClose}
-            className="px-4 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 rounded-lg hover:bg-slate-200/60 transition-colors"
+            className="min-h-[44px] sm:min-h-[38px] px-4 py-2 text-sm font-semibold text-slate-700 hover:text-slate-900 rounded-lg hover:bg-slate-200/60 transition-colors"
           >
             Cancel
           </button>
@@ -479,17 +494,17 @@ export const AddFoodModal: React.FC<AddFoodModalProps> = ({
             type="button"
             disabled={(!selectedCatalogItem && !selectedCustomMeal) || isSubmitting}
             onClick={handleSubmit}
-            className="flex items-center space-x-1.5 px-5 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg shadow-xs transition-all"
+            className="min-h-[44px] sm:min-h-[38px] inline-flex items-center gap-1.5 px-5 py-2 text-sm font-semibold text-white bg-green-700 hover:bg-green-800 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg transition-colors"
           >
             {isSubmitting ? (
               <>
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>Logging...</span>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>Saving...</span>
               </>
             ) : (
               <>
-                <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
-                <span>Save to {mealType}</span>
+                <Plus className="w-4 h-4" />
+                <span>Add to {MEAL_LABELS[mealType]}</span>
               </>
             )}
           </button>
