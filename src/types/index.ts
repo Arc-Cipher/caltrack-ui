@@ -74,6 +74,7 @@ export interface CreateFoodLogPayload {
   fdcId?: number;
   customMealId?: number;
   foodName?: string;
+  logDate?: string;
 }
 
 export interface FoodSearchResult {

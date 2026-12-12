@@ -8,8 +8,10 @@ import {
   Loader2,
   Check,
   Plus,
+  Calendar,
 } from 'lucide-react';
 import { foodLogApi, customMealsApi } from '../services/api';
+import { formatLocalDate, formatReadableDate } from '../utils/date';
 import type { MealType, FoodSearchResult, CustomMeal, CreateFoodLogPayload } from '../types';
 
 interface AddFoodModalProps {
@@ -18,6 +20,7 @@ interface AddFoodModalProps {
   onSuccess: () => void | Promise<void>;
   initialMealType?: MealType;
   preSelectedCustomMeal?: CustomMeal;
+  logDate?: string;
 }
 
 const MEAL_LABELS: Record<MealType, string> = {
@@ -34,6 +37,7 @@ export const AddFoodModal: React.FC<AddFoodModalProps> = ({
   onSuccess,
   initialMealType = 'BREAKFAST',
   preSelectedCustomMeal,
+  logDate,
 }) => {
   const [tab, setTab] = useState<'search' | 'custom'>('search');
   const [query, setQuery] = useState('');
@@ -151,6 +155,12 @@ export const AddFoodModal: React.FC<AddFoodModalProps> = ({
     };
   }
 
+  const effectiveLogDate = logDate || formatLocalDate();
+  const isToday = effectiveLogDate === formatLocalDate();
+  const targetDateLabel = isToday
+    ? 'Adding to Today'
+    : `Adding to ${formatReadableDate(effectiveLogDate)}`;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedCatalogItem && !selectedCustomMeal) {
@@ -168,6 +178,7 @@ export const AddFoodModal: React.FC<AddFoodModalProps> = ({
       const payload: CreateFoodLogPayload = {
         amount,
         mealType,
+        logDate: effectiveLogDate,
       };
 
       if (selectedCustomMeal) {
@@ -223,10 +234,16 @@ export const AddFoodModal: React.FC<AddFoodModalProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 bg-white">
           <div>
-            <h2 id="add-food-modal-title" className="text-base font-bold text-slate-900">
-              Log food
-            </h2>
-            <p className="text-xs text-slate-600">Search foods or choose a custom meal</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 id="add-food-modal-title" className="text-base font-bold text-slate-900">
+                Log food
+              </h2>
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-green-800 bg-green-50 border border-green-200 px-2.5 py-0.5 rounded-full">
+                <Calendar className="w-3.5 h-3.5 text-green-700" aria-hidden="true" />
+                <span>{targetDateLabel}</span>
+              </span>
+            </div>
+            <p className="text-xs text-slate-600 mt-0.5">Search foods or choose a custom meal</p>
           </div>
           <button
             type="button"

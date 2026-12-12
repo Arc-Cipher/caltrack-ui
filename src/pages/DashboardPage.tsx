@@ -36,6 +36,7 @@ export const DashboardPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [hasError, setHasError] = useState<boolean>(false);
   const [isAddFoodOpen, setIsAddFoodOpen] = useState<boolean>(false);
+  const [addFoodDate, setAddFoodDate] = useState<string>(() => getLocalDateString());
 
   useEffect(() => {
     document.title = 'Dashboard — CalTrack';
@@ -115,7 +116,10 @@ export const DashboardPage: React.FC = () => {
           </button>
           <button
             type="button"
-            onClick={() => setIsAddFoodOpen(true)}
+            onClick={() => {
+              setAddFoodDate(getLocalDateString());
+              setIsAddFoodOpen(true);
+            }}
             className="ct-btn ct-btn-compact inline-flex items-center gap-1.5 px-4 py-2 bg-green-700 hover:bg-green-800 text-white text-sm font-semibold transition-colors"
           >
             <Plus className="w-4 h-4" />
@@ -307,6 +311,7 @@ export const DashboardPage: React.FC = () => {
         isOpen={isAddFoodOpen}
         onClose={() => setIsAddFoodOpen(false)}
         onSuccess={() => fetchOverview(false)}
+        logDate={addFoodDate}
       />
     </div>
   );

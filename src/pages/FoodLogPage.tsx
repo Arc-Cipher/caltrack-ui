@@ -17,23 +17,8 @@ import { foodLogApi } from '../services/api';
 import { AddFoodModal } from '../components/AddFoodModal';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ErrorState, SkeletonBlock } from '../components/PageState';
+import { formatLocalDate, formatReadableDate } from '../utils/date';
 import type { DailySummary, FoodLogItem, MealType } from '../types';
-
-const formatLocalDate = (date: Date = new Date()) => {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
-
-const formatReadableDate = (dateStr: string) => {
-  const d = new Date(`${dateStr}T00:00:00`);
-  return d.toLocaleDateString('en-GB', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  });
-};
 
 export const FoodLogPage: React.FC = () => {
   const getTodayString = () => formatLocalDate();
@@ -403,6 +388,7 @@ export const FoodLogPage: React.FC = () => {
         onClose={() => setIsAddFoodOpen(false)}
         onSuccess={() => fetchData(false)}
         initialMealType={activeMealType}
+        logDate={currentDate}
       />
 
       <ConfirmDialog
