@@ -1,45 +1,106 @@
 # CalTrack UI
 
-A modern, responsive React frontend for the CalTrack nutrition and calorie tracking Spring Boot backend.
+A responsive React + TypeScript frontend for **CalTrack**, a calorie, macronutrient, and meal-tracking application.
 
-## Features Built
+## Features
 
-- **Authentication**: JWT token management, Sign In & Sign Up screens with auto session management.
-- **Interactive Dashboard**:
-  - Date switcher (Today, Yesterday, Date picker).
-  - Circular Calorie ring showing Consumed, Target, and Remaining calories.
-  - Macronutrient breakdown cards (Protein, Carbs, Fat) with real-time percentages.
-  - Meal timeline grouped by: **Breakfast**, **Brunch**, **Lunch**, **Snacks**, and **Dinner**.
-  - Delete entries with live daily summary recalculation.
-- **Add Food Entry**:
-  - Live query against USDA catalog with debounce.
-  - Direct selection from your custom meals library.
-  - Portion size input (with quick gram presets: 50g, 100g, 150g, 200g, 250g).
-  - Instant scaled macro preview.
-  - Meal type selector.
+- **Authentication & Email Verification**:
+  - Sign in with username or email and password.
+  - Account registration with 6-digit email OTP verification and resend cooldown.
+  - JWT session persistence with automatic sign-out on token expiration and confirmation dialog before signing out.
+- **Dashboard**:
+  - Circular daily calorie ring displaying consumed, daily goal, and remaining calories.
+  - Macronutrient breakdown card (Protein, Carbs, Fat) with macro-derived calorie percentages.
+  - Body metrics overview (BMI with category badge, maintenance calories, weight, height, activity level).
+  - Today's meal counts across **Breakfast**, **Brunch**, **Lunch**, **Snacks**, and **Dinner**.
+- **Food Log**:
+  - Date switcher with previous/next day controls, native date picker, and **Jump to today** button.
+  - Daily calorie and macro totals strip.
+  - Meal-grouped sections with per-meal calorie/macro subtotals, quick **+ Add** per meal, and confirmation before deleting items.
+- **Log Food Modal**:
+  - Displays the target date being logged (`Adding to Today` or the selected date).
+  - Debounced food catalog search and custom meals tab.
+  - Portion input in grams with quick presets (`50g`, `100g`, `150g`, `200g`, `250g`), live scaled nutrition preview, and meal type selector.
 - **Custom Meals Library**:
-  - Create and manage custom recipes with calories, protein, carbs, and fat per 100g.
-  - One-click "Log this recipe to today" button.
+  - Searchable library of saved custom recipes with nutrition per 100g.
+  - Create/edit modal with automatic 4/4/9 calorie suggestion from macros and mismatch warning.
+  - One-click **Log today** shortcut and delete confirmation.
 - **Profile & Health Goals**:
-  - Set Height, Weight, Age, Gender, and Activity Level.
-  - Auto-calculated BMI indicator with healthy status badges.
-  - Auto-calculated Mifflin-St Jeor BMR & target daily maintenance calories.
-  - Danger zone account deletion.
+  - Update full name, height, weight, age, gender, and activity level.
+  - Displays BMI category and daily maintenance calorie target.
+  - Account deletion flow with confirmation dialog.
+- **Responsive Layout & Cold-Start Banner**:
+  - Desktop top navbar and fixed mobile bottom navigation with a central quick-log button.
+  - Non-intrusive server wake-up banner when API requests take longer than 3 seconds.
 
-## Running the Application
+## Tech Stack
 
-### 1. Ensure Backend is Running
-Ensure the Spring Boot backend (`caltrack`) is running on port 8080:
+- **Framework**: React 19, TypeScript, Vite
+- **Styling & Icons**: Tailwind CSS v4, Lucide React
+- **Routing, HTTP & Notifications**: React Router v7, Axios, Sonner
+
+## Screenshots
+
+### Desktop
+
+| Dashboard | Food Log |
+| :---: | :---: |
+| ![Desktop Dashboard](docs/screenshots/desktop/dashboard.png) | ![Desktop Food Log](docs/screenshots/desktop/food-log.png) |
+
+| Custom Meals | Profile |
+| :---: | :---: |
+| ![Desktop Custom Meals](docs/screenshots/desktop/custom-meals.png) | ![Desktop Profile](docs/screenshots/desktop/profile.png) |
+
+| Sign In | Register |
+| :---: | :---: |
+| ![Desktop Sign In](docs/screenshots/desktop/login.png) | ![Desktop Register](docs/screenshots/desktop/register.png) |
+
+### Mobile
+
+| Dashboard | Food Log | Custom Meals |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/mobile/dashboard.png" alt="Mobile Dashboard" width="240" /> | <img src="docs/screenshots/mobile/food-log.png" alt="Mobile Food Log" width="240" /> | <img src="docs/screenshots/mobile/custom-meals.png" alt="Mobile Custom Meals" width="240" /> |
+
+| Profile | Sign In | Register |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/mobile/profile.png" alt="Mobile Profile" width="240" /> | <img src="docs/screenshots/mobile/login.png" alt="Mobile Sign In" width="240" /> | <img src="docs/screenshots/mobile/register.png" alt="Mobile Register" width="240" /> |
+
+## Getting Started
+
+### Prerequisites
+
+- Node.js 18+ and npm
+- Running CalTrack backend API (default local proxy expects `http://localhost:8080`) or a deployed backend URL
+
+### 1. Install Dependencies
+
 ```bash
-cd "c:\Users\Waees ansari\Desktop\caltrack"
-./mvnw spring-boot:run
+npm install
 ```
 
-### 2. Start the Frontend
-In this directory (`caltrack-ui`):
+### 2. Configure Environment (Optional)
+
+In local development, Vite proxies `/api/*` requests to `http://localhost:8080` (configured in `vite.config.ts`).
+
+To point directly to a remote backend instead, copy `.env.example` to `.env` and set `VITE_API_URL`:
+
+```bash
+VITE_API_URL=https://caltrack-lyart.vercel.app
+```
+
+### 3. Run Development Server
+
 ```bash
 npm run dev
 ```
 
 Open [http://localhost:5173](http://localhost:5173) in your browser.
-Vite is pre-configured with a proxy that routes `/api/*` requests directly to `http://localhost:8080`, avoiding CORS restrictions during development.
+
+### 4. Production Build
+
+```bash
+npm run build
+npm run preview
+```
+
+SPA routing rewrites for Vercel are configured in `vercel.json`.
