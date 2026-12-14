@@ -7,6 +7,7 @@ A responsive React + TypeScript frontend for **CalTrack**, a calorie, macronutri
 - **Authentication & Email Verification**:
   - Sign in with username or email and password.
   - Account registration with 6-digit email OTP verification and resend cooldown.
+  - Password reset flow from **Forgot password?** on sign in: request a 6-digit email code (with resend cooldown), then enter the code and a new password.
   - JWT session persistence with automatic sign-out on token expiration and confirmation dialog before signing out.
 - **Dashboard**:
   - Circular daily calorie ring displaying consumed, daily goal, and remaining calories.
