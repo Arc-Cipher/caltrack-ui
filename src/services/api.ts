@@ -104,6 +104,14 @@ export const authApi = {
     const { data } = await api.post<{ username: string }>('/auth/register/verify-otp', payload);
     return data;
   },
+  forgotPassword: async (payload: { email: string }) => {
+    const { data } = await api.post<string>('/auth/password/forgot', payload);
+    return data;
+  },
+  resetPassword: async (payload: { email: string; otp: string; newPassword: string }) => {
+    const { data } = await api.post<string>('/auth/password/reset', payload);
+    return data;
+  },
   // Tells the backend to blacklist this JWT in Redis so it cannot be reused
   logout: async (token?: string) => {
     await api.post(

@@ -11,6 +11,8 @@ interface AuthContextType {
   login: (identifier: string, password: string) => Promise<void>;
   requestOtp: (username: string, email: string, password: string) => Promise<string>;
   verifyOtp: (email: string, otp: string) => Promise<{ username: string }>;
+  forgotPassword: (email: string) => Promise<string>;
+  resetPassword: (email: string, otp: string, newPassword: string) => Promise<string>;
   logout: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -81,6 +83,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return authApi.verifyOtp({ email, otp });
   };
 
+  const forgotPassword = async (email: string) => {
+    return authApi.forgotPassword({ email });
+  };
+
+  const resetPassword = async (email: string, otp: string, newPassword: string) => {
+    return authApi.resetPassword({ email, otp, newPassword });
+  };
+
   const logout = async () => {
     // Always clear local state first so the UI responds instantly
     const tokenToBlacklist = localStorage.getItem(TOKEN_STORAGE_KEY);
@@ -116,6 +126,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         login,
         requestOtp,
         verifyOtp,
+        forgotPassword,
+        resetPassword,
         logout,
         refreshProfile,
       }}

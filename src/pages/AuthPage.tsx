@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
-type AuthStep = 'signin' | 'register' | 'verify';
+type AuthStep = 'signin' | 'register' | 'verify' | 'forgot' | 'reset';
 
 const USERNAME_REGEX = /^[a-z0-9_.-]{3,30}$/;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -42,7 +42,7 @@ const extractErrorMessage = (err: unknown, fallback: string): string => {
 export const AuthPage: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { login, requestOtp, verifyOtp } = useAuth();
+  const { login, requestOtp, verifyOtp, forgotPassword, resetPassword } = useAuth();
 
   const [step, setStep] = useState<AuthStep>(() =>
     location.pathname === '/register' ? 'register' : 'signin'
@@ -54,6 +54,8 @@ export const AuthPage: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [otp, setOtp] = useState('');
+  const [resetEmail, setResetEmail] = useState('');
+  const [newPassword, setNewPassword] = useState('');
 
   const [resendCooldown, setResendCooldown] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -65,8 +67,10 @@ export const AuthPage: React.FC = () => {
       document.title = 'Sign In — CalTrack';
     } else if (step === 'register') {
       document.title = 'Create Account — CalTrack';
-    } else {
+    } else if (step === 'verify') {
       document.title = 'Verify Email — CalTrack';
+    } else {
+      document.title = 'Reset Password — CalTrack';
     }
   }, [step]);
 
@@ -194,6 +198,85 @@ export const AuthPage: React.FC = () => {
     }
   };
 
+  const handleForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFieldError(null);
+
+    const trimmedEmail = resetEmail.trim();
+    if (!EMAIL_REGEX.test(trimmedEmail)) {
+      setFieldError('Please enter a valid email address.');
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+      const message = await forgotPassword(trimmedEmail);
+      setOtp('');
+      setNewPassword('');
+      setResendCooldown(60);
+      setStep('reset');
+      toast.success(message || 'If that email is registered, a code was sent');
+    } catch (err) {
+      const msg = extractErrorMessage(err, 'Could not send reset code. Please try again.');
+      setFieldError(msg);
+      toast.error(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFieldError(null);
+
+    const cleanOtp = otp.trim();
+    if (!OTP_REGEX.test(cleanOtp)) {
+      setFieldError('Please enter the 6-digit reset code.');
+      return;
+    }
+    if (newPassword.length < 6 || newPassword.length > 72) {
+      setFieldError('Password must be between 6 and 72 characters.');
+      return;
+    }
+
+    try {
+      setIsSubmitting(true);
+      const trimmedEmail = resetEmail.trim();
+      await resetPassword(trimmedEmail, cleanOtp, newPassword);
+      toast.success('Password reset successfully. Sign in with your new password.');
+      setIdentifier(trimmedEmail);
+      setPassword('');
+      setNewPassword('');
+      setOtp('');
+      setFieldError(null);
+      setStep('signin');
+    } catch (err) {
+      const msg = extractErrorMessage(err, 'Invalid or expired reset code.');
+      setFieldError(msg);
+      toast.error(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleResendResetOtp = async () => {
+    if (resendCooldown > 0 || isResending) return;
+    setFieldError(null);
+
+    try {
+      setIsResending(true);
+      const message = await forgotPassword(resetEmail.trim());
+      setResendCooldown(60);
+      toast.success(message || 'If that email is registered, a code was sent');
+    } catch (err) {
+      const msg = extractErrorMessage(err, 'Could not resend reset code. Please try again.');
+      setFieldError(msg);
+      toast.error(msg);
+    } finally {
+      setIsResending(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-10 px-4 sm:px-6">
       <div className="mx-auto w-full max-w-md space-y-6">
@@ -210,7 +293,7 @@ export const AuthPage: React.FC = () => {
 
         {/* Auth Card */}
         <div className="ct-card p-6 sm:p-8">
-          {step !== 'verify' && (
+          {(step === 'signin' || step === 'register') && (
             <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-lg mb-6" role="tablist">
               <button
                 type="button"
@@ -276,9 +359,27 @@ export const AuthPage: React.FC = () => {
               </div>
 
               <div>
-                <label htmlFor="signin-password" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                  Password
-                </label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label htmlFor="signin-password" className="block text-xs font-semibold text-slate-700">
+                    Password
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const trimmed = identifier.trim();
+                      if (EMAIL_REGEX.test(trimmed)) {
+                        setResetEmail(trimmed);
+                      }
+                      setFieldError(null);
+                      setOtp('');
+                      setNewPassword('');
+                      setStep('forgot');
+                    }}
+                    className="text-xs font-semibold text-green-700 hover:text-green-800 hover:underline"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
@@ -469,6 +570,166 @@ export const AuthPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleResendOtp}
+                  disabled={resendCooldown > 0 || isResending}
+                  className="min-h-[44px] sm:min-h-[36px] px-3 inline-flex items-center gap-1.5 text-xs font-semibold text-green-700 hover:text-green-800 disabled:text-slate-500 disabled:cursor-not-allowed rounded-lg"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isResending ? 'animate-spin' : ''}`} />
+                  <span>
+                    {resendCooldown > 0 ? `Resend code (${resendCooldown}s)` : 'Resend code'}
+                  </span>
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* STEP 4: FORGOT PASSWORD (EMAIL) */}
+          {step === 'forgot' && (
+            <form onSubmit={handleForgotPassword} className="space-y-4" noValidate>
+              <div className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStep('signin');
+                    setFieldError(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 hover:text-slate-900 min-h-[44px] sm:min-h-[32px]"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Back to sign in</span>
+                </button>
+                <h2 className="text-lg font-bold text-slate-900">Forgot password?</h2>
+                <p className="text-sm text-slate-600">
+                  Enter your account email and we&apos;ll send you a 6-digit code to reset your password.
+                </p>
+              </div>
+
+              <div>
+                <label htmlFor="forgot-email" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Email
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    id="forgot-email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    placeholder="you@example.com"
+                    value={resetEmail}
+                    onChange={(e) => setResetEmail(e.target.value)}
+                    className="ct-input w-full pl-10 pr-3.5 py-2.5 placeholder:text-slate-500"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="ct-btn w-full bg-green-700 hover:bg-green-800 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+              >
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Sending code...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Send reset code</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
+              </button>
+            </form>
+          )}
+
+          {/* STEP 5: RESET PASSWORD (CODE + NEW PASSWORD) */}
+          {step === 'reset' && (
+            <form onSubmit={handleResetPassword} className="space-y-4" noValidate>
+              <div className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStep('forgot');
+                    setFieldError(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 hover:text-slate-900 min-h-[44px] sm:min-h-[32px]"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Change email</span>
+                </button>
+                <h2 className="text-lg font-bold text-slate-900">Reset password</h2>
+                <p className="text-sm text-slate-600">
+                  If <strong className="text-slate-900">{resetEmail.trim()}</strong> is registered, a 6-digit code was sent.
+                </p>
+              </div>
+
+              <div>
+                <label htmlFor="reset-otp" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  6-digit code
+                </label>
+                <div className="relative">
+                  <KeyRound className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    id="reset-otp"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    required
+                    placeholder="000000"
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    className="ct-input w-full pl-10 pr-3.5 py-2.5 tracking-[0.25em] font-semibold text-slate-900 placeholder:text-slate-400"
+                  />
+                </div>
+                <p className="mt-1.5 text-xs text-slate-600">Code valid for 15 minutes.</p>
+              </div>
+
+              <div>
+                <label htmlFor="reset-new-password" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  New password
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    id="reset-new-password"
+                    type="password"
+                    autoComplete="new-password"
+                    required
+                    minLength={6}
+                    maxLength={72}
+                    placeholder="Create a new password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className="ct-input w-full pl-10 pr-3.5 py-2.5 placeholder:text-slate-500"
+                  />
+                </div>
+                <p className="mt-1 text-xs text-slate-600">6 to 72 characters.</p>
+              </div>
+
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="ct-btn w-full bg-green-700 hover:bg-green-800 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+              >
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Resetting password...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Reset password</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
+              </button>
+
+              <div className="pt-2 border-t border-slate-200 flex items-center justify-between gap-2">
+                <span className="text-xs text-slate-600">Didn&apos;t receive the code?</span>
+                <button
+                  type="button"
+                  onClick={handleResendResetOtp}
                   disabled={resendCooldown > 0 || isResending}
                   className="min-h-[44px] sm:min-h-[36px] px-3 inline-flex items-center gap-1.5 text-xs font-semibold text-green-700 hover:text-green-800 disabled:text-slate-500 disabled:cursor-not-allowed rounded-lg"
                 >
